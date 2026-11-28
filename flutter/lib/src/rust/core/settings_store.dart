@@ -25,6 +25,10 @@ class Settings {
   /// foreground (Windows only). Missing in old files → defaults to `true`.
   final bool autoFullscreenMode;
   final int retentionDays;
+
+  /// Keep clipboard history strictly in memory without writing history or
+  /// image files to disk. Missing in old files → defaults to `false`.
+  final bool memoryOnlyMode;
   final int windowWidth;
   final int windowHeight;
   final bool windowUserResized;
@@ -51,6 +55,7 @@ class Settings {
     required this.gameMode,
     required this.autoFullscreenMode,
     required this.retentionDays,
+    required this.memoryOnlyMode,
     required this.windowWidth,
     required this.windowHeight,
     required this.windowUserResized,
@@ -75,6 +80,7 @@ class Settings {
       gameMode.hashCode ^
       autoFullscreenMode.hashCode ^
       retentionDays.hashCode ^
+      memoryOnlyMode.hashCode ^
       windowWidth.hashCode ^
       windowHeight.hashCode ^
       windowUserResized.hashCode ^
@@ -101,6 +107,7 @@ class Settings {
           gameMode == other.gameMode &&
           autoFullscreenMode == other.autoFullscreenMode &&
           retentionDays == other.retentionDays &&
+          memoryOnlyMode == other.memoryOnlyMode &&
           windowWidth == other.windowWidth &&
           windowHeight == other.windowHeight &&
           windowUserResized == other.windowUserResized &&
@@ -128,6 +135,7 @@ class SettingsPatch {
   final bool? gameMode;
   final bool? autoFullscreenMode;
   final int? retentionDays;
+  final bool? memoryOnlyMode;
   final int? windowWidth;
   final int? windowHeight;
   final bool? windowUserResized;
@@ -150,6 +158,7 @@ class SettingsPatch {
     this.gameMode,
     this.autoFullscreenMode,
     this.retentionDays,
+    this.memoryOnlyMode,
     this.windowWidth,
     this.windowHeight,
     this.windowUserResized,
@@ -174,6 +183,7 @@ class SettingsPatch {
       gameMode.hashCode ^
       autoFullscreenMode.hashCode ^
       retentionDays.hashCode ^
+      memoryOnlyMode.hashCode ^
       windowWidth.hashCode ^
       windowHeight.hashCode ^
       windowUserResized.hashCode ^
@@ -200,6 +210,7 @@ class SettingsPatch {
           gameMode == other.gameMode &&
           autoFullscreenMode == other.autoFullscreenMode &&
           retentionDays == other.retentionDays &&
+          memoryOnlyMode == other.memoryOnlyMode &&
           windowWidth == other.windowWidth &&
           windowHeight == other.windowHeight &&
           windowUserResized == other.windowUserResized &&

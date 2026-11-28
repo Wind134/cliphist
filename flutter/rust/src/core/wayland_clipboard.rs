@@ -90,6 +90,9 @@ fn capture_selection(
     history: &Arc<Mutex<Vec<ClipboardItem>>>,
     counter: &Arc<Mutex<usize>>,
 ) -> Result<(), String> {
+    if crate::core::background::recording_paused() {
+        return Ok(());
+    }
     if selection.mime_types().iter().any(|mime| {
         let mime = mime.to_ascii_lowercase();
         mime.contains("passwordmanagerhint") || mime == "application/x-nspasteboard-concealed-type"

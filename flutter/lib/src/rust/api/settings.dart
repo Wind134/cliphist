@@ -17,6 +17,14 @@ Settings getSettings() => RustLib.instance.api.crateApiSettingsGetSettings();
 Future<Settings> updateSettings({required SettingsPatch patch}) =>
     RustLib.instance.api.crateApiSettingsUpdateSettings(patch: patch);
 
+/// Whether clipboard recording is temporarily paused (privacy mode).
+bool recordingPaused() =>
+    RustLib.instance.api.crateApiSettingsRecordingPaused();
+
+/// Toggle temporary clipboard recording pause (privacy mode).
+void setRecordingPaused({required bool paused}) =>
+    RustLib.instance.api.crateApiSettingsSetRecordingPaused(paused: paused);
+
 /// Whether 全屏模式 is currently on because a fullscreen app is in the
 /// foreground (automatic detection, Windows only). Synchronous and cheap — an
 /// atomic load — so the UI can poll it.

@@ -498,6 +498,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     final history = ref.watch(historyProvider);
     final settings = ref.watch(settingsProvider);
     final autoFullscreen = ref.watch(autoFullscreenActiveProvider);
+    final recordingPaused = ref.watch(recordingPausedProvider);
     final update = ref.watch(updateStateProvider);
     final compact = settings.listDensity == 'compact';
     final groups = _groups(filtered);
@@ -627,6 +628,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
                   helperConnected: helper,
                   fullscreenMode: settings.gameMode,
                   autoFullscreen: autoFullscreen,
+                  recordingPaused: recordingPaused,
                   doubleTapKey: settings.doubleTapKey,
                 ),
               ],

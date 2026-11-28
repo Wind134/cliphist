@@ -9,6 +9,7 @@ class StatusBar extends StatelessWidget {
     required this.helperConnected,
     this.fullscreenMode = false,
     this.autoFullscreen = false,
+    this.recordingPaused = false,
     this.doubleTapKey = '',
   });
 
@@ -19,20 +20,26 @@ class StatusBar extends StatelessWidget {
 
   /// 全屏模式 entered automatically because a fullscreen app is in front.
   final bool autoFullscreen;
+
+  /// Runtime privacy pause — clipboard capture is temporarily suspended.
+  final bool recordingPaused;
   final String doubleTapKey;
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
     final paused = fullscreenMode || autoFullscreen;
-    final ready = helperConnected && !paused;
+    final warn = recordingPaused || paused;
+    final ready = helperConnected && !warn;
     final keyLabel = doubleTapKey.isEmpty
         ? (isMac ? '⌘' : 'Ctrl')
         : (isMac
               ? {'Ctrl': '⌘', 'Shift': '⇧', 'Alt': '⌥'}[doubleTapKey] ??
                     doubleTapKey
               : doubleTapKey);
-    final label = paused
+    final label = recordingPaused
+        ? '隐私模式 · 已暂停记录'
+        : paused
         ? (fullscreenMode ? '全屏模式 · 双击快捷键已暂停' : '全屏模式（自动）· 双击已暂停')
         : ready
         ? '双击 $keyLabel 已就绪'
@@ -47,7 +54,7 @@ class StatusBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _StatusDot(active: ready, warn: paused),
+          _StatusDot(active: ready, warn: warn),
           const SizedBox(width: 6),
           Expanded(
             child: Text(

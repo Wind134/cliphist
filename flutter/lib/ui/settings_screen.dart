@@ -79,6 +79,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
   }
 
+  Future<void> _onRecordingPausedChanged(bool paused) async {
+    await ClipHistController.instance.setRecordingPaused(paused);
+    showToast(_container, paused ? '已暂停记录（隐私模式）' : '已恢复剪贴板记录');
+  }
+
   Future<void> _zoomDelta(int step) async {
     final s = ref.read(settingsProvider);
     final current = (s.zoomLevel * 100).round();
@@ -292,6 +297,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final s = ref.watch(settingsProvider);
     final helper = ref.watch(helperConnectedProvider);
+    final recordingPaused = ref.watch(recordingPausedProvider);
     final c = context.c;
     final trayLabel = Platform.isMacOS ? '菜单栏' : '系统托盘';
     final acrylicSupported = !Platform.isLinux;
@@ -488,8 +494,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
               SettingSection(
-                title: '数据',
+                title: '隐私与数据',
                 children: [
+                  SettingRow(
+                    title: '暂停记录',
+                    subtitle: '隐私模式，临时停止捕获剪贴板，重启后自动恢复',
+                    trailing: AppSwitch(
+                      value: recordingPaused,
+                      onChanged: _onRecordingPausedChanged,
+                    ),
+                  ),
+                  SettingRow(
+                    title: '仅内存模式',
+                    subtitle: Platform.isWindows
+                        ? '不保存历史到硬盘，退出后清空（关闭时自动加密落盘）'
+                        : '不保存历史到硬盘，退出后自动清空',
+                    trailing: AppSwitch(
+                      value: s.memoryOnlyMode,
+                      onChanged: (v) => _save(
+                        SettingsPatch(memoryOnlyMode: v),
+                        v ? '已开启仅内存模式' : '已恢复本地保存',
+                      ),
+                    ),
+                  ),
                   SettingRow(
                     title: '历史记录保存时长',
                     subtitle: '超过设定时间的记录将自动清理',

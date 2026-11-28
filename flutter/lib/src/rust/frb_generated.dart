@@ -72,7 +72,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => 1397174423;
+  int get rustContentHash => 1398474012;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -107,6 +107,10 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiInitInitAppState();
 
   Future<void> crateApiHistoryMoveToTop({required BigInt id});
+
+  bool crateApiSettingsRecordingPaused();
+
+  void crateApiSettingsSetRecordingPaused({required bool paused});
 
   Future<void> crateApiClipboardSimulatePasteCmd();
 
@@ -445,6 +449,54 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "move_to_top", argNames: ["id"]);
 
   @override
+  bool crateApiSettingsRecordingPaused() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSettingsRecordingPausedConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSettingsRecordingPausedConstMeta =>
+      const TaskConstMeta(debugName: "recording_paused", argNames: []);
+
+  @override
+  void crateApiSettingsSetRecordingPaused({required bool paused}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_bool(paused, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiSettingsSetRecordingPausedConstMeta,
+        argValues: [paused],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSettingsSetRecordingPausedConstMeta =>
+      const TaskConstMeta(
+        debugName: "set_recording_paused",
+        argNames: ["paused"],
+      );
+
+  @override
   Future<void> crateApiClipboardSimulatePasteCmd() {
     return handler.executeNormal(
       NormalTask(
@@ -453,7 +505,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 15,
             port: port_,
           );
         },
@@ -483,7 +535,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 14,
+              funcId: 16,
               port: port_,
             );
           },
@@ -518,7 +570,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 15,
+              funcId: 17,
               port: port_,
             );
           },
@@ -553,7 +605,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 16,
+              funcId: 18,
               port: port_,
             );
           },
@@ -588,7 +640,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 17,
+              funcId: 19,
               port: port_,
             );
           },
@@ -617,7 +669,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -648,7 +700,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 21,
             port: port_,
           );
         },
@@ -673,7 +725,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(hotkey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -854,8 +906,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Settings dco_decode_settings(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 20)
-      throw Exception('unexpected arr length: expect 20 but see ${arr.length}');
+    if (arr.length != 21)
+      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
     return Settings(
       closeToTray: dco_decode_bool(arr[0]),
       hideAfterQuickPaste: dco_decode_bool(arr[1]),
@@ -867,16 +919,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       gameMode: dco_decode_bool(arr[7]),
       autoFullscreenMode: dco_decode_bool(arr[8]),
       retentionDays: dco_decode_u_32(arr[9]),
-      windowWidth: dco_decode_u_32(arr[10]),
-      windowHeight: dco_decode_u_32(arr[11]),
-      windowUserResized: dco_decode_bool(arr[12]),
-      windowX: dco_decode_i_32(arr[13]),
-      windowY: dco_decode_i_32(arr[14]),
-      windowPositioned: dco_decode_bool(arr[15]),
-      windowAdaptive: dco_decode_bool(arr[16]),
-      acrylicEnabled: dco_decode_bool(arr[17]),
-      themeMode: dco_decode_String(arr[18]),
-      listDensity: dco_decode_String(arr[19]),
+      memoryOnlyMode: dco_decode_bool(arr[10]),
+      windowWidth: dco_decode_u_32(arr[11]),
+      windowHeight: dco_decode_u_32(arr[12]),
+      windowUserResized: dco_decode_bool(arr[13]),
+      windowX: dco_decode_i_32(arr[14]),
+      windowY: dco_decode_i_32(arr[15]),
+      windowPositioned: dco_decode_bool(arr[16]),
+      windowAdaptive: dco_decode_bool(arr[17]),
+      acrylicEnabled: dco_decode_bool(arr[18]),
+      themeMode: dco_decode_String(arr[19]),
+      listDensity: dco_decode_String(arr[20]),
     );
   }
 
@@ -884,8 +937,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SettingsPatch dco_decode_settings_patch(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 20)
-      throw Exception('unexpected arr length: expect 20 but see ${arr.length}');
+    if (arr.length != 21)
+      throw Exception('unexpected arr length: expect 21 but see ${arr.length}');
     return SettingsPatch(
       closeToTray: dco_decode_opt_box_autoadd_bool(arr[0]),
       hideAfterQuickPaste: dco_decode_opt_box_autoadd_bool(arr[1]),
@@ -897,16 +950,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       gameMode: dco_decode_opt_box_autoadd_bool(arr[7]),
       autoFullscreenMode: dco_decode_opt_box_autoadd_bool(arr[8]),
       retentionDays: dco_decode_opt_box_autoadd_u_32(arr[9]),
-      windowWidth: dco_decode_opt_box_autoadd_u_32(arr[10]),
-      windowHeight: dco_decode_opt_box_autoadd_u_32(arr[11]),
-      windowUserResized: dco_decode_opt_box_autoadd_bool(arr[12]),
-      windowX: dco_decode_opt_box_autoadd_i_32(arr[13]),
-      windowY: dco_decode_opt_box_autoadd_i_32(arr[14]),
-      windowPositioned: dco_decode_opt_box_autoadd_bool(arr[15]),
-      windowAdaptive: dco_decode_opt_box_autoadd_bool(arr[16]),
-      acrylicEnabled: dco_decode_opt_box_autoadd_bool(arr[17]),
-      themeMode: dco_decode_opt_String(arr[18]),
-      listDensity: dco_decode_opt_String(arr[19]),
+      memoryOnlyMode: dco_decode_opt_box_autoadd_bool(arr[10]),
+      windowWidth: dco_decode_opt_box_autoadd_u_32(arr[11]),
+      windowHeight: dco_decode_opt_box_autoadd_u_32(arr[12]),
+      windowUserResized: dco_decode_opt_box_autoadd_bool(arr[13]),
+      windowX: dco_decode_opt_box_autoadd_i_32(arr[14]),
+      windowY: dco_decode_opt_box_autoadd_i_32(arr[15]),
+      windowPositioned: dco_decode_opt_box_autoadd_bool(arr[16]),
+      windowAdaptive: dco_decode_opt_box_autoadd_bool(arr[17]),
+      acrylicEnabled: dco_decode_opt_box_autoadd_bool(arr[18]),
+      themeMode: dco_decode_opt_String(arr[19]),
+      listDensity: dco_decode_opt_String(arr[20]),
     );
   }
 
@@ -1187,6 +1241,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_gameMode = sse_decode_bool(deserializer);
     var var_autoFullscreenMode = sse_decode_bool(deserializer);
     var var_retentionDays = sse_decode_u_32(deserializer);
+    var var_memoryOnlyMode = sse_decode_bool(deserializer);
     var var_windowWidth = sse_decode_u_32(deserializer);
     var var_windowHeight = sse_decode_u_32(deserializer);
     var var_windowUserResized = sse_decode_bool(deserializer);
@@ -1208,6 +1263,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       gameMode: var_gameMode,
       autoFullscreenMode: var_autoFullscreenMode,
       retentionDays: var_retentionDays,
+      memoryOnlyMode: var_memoryOnlyMode,
       windowWidth: var_windowWidth,
       windowHeight: var_windowHeight,
       windowUserResized: var_windowUserResized,
@@ -1234,6 +1290,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_gameMode = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_autoFullscreenMode = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_retentionDays = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_memoryOnlyMode = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_windowWidth = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_windowHeight = sse_decode_opt_box_autoadd_u_32(deserializer);
     var var_windowUserResized = sse_decode_opt_box_autoadd_bool(deserializer);
@@ -1255,6 +1312,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       gameMode: var_gameMode,
       autoFullscreenMode: var_autoFullscreenMode,
       retentionDays: var_retentionDays,
+      memoryOnlyMode: var_memoryOnlyMode,
       windowWidth: var_windowWidth,
       windowHeight: var_windowHeight,
       windowUserResized: var_windowUserResized,
@@ -1558,6 +1616,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self.gameMode, serializer);
     sse_encode_bool(self.autoFullscreenMode, serializer);
     sse_encode_u_32(self.retentionDays, serializer);
+    sse_encode_bool(self.memoryOnlyMode, serializer);
     sse_encode_u_32(self.windowWidth, serializer);
     sse_encode_u_32(self.windowHeight, serializer);
     sse_encode_bool(self.windowUserResized, serializer);
@@ -1583,6 +1642,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_bool(self.gameMode, serializer);
     sse_encode_opt_box_autoadd_bool(self.autoFullscreenMode, serializer);
     sse_encode_opt_box_autoadd_u_32(self.retentionDays, serializer);
+    sse_encode_opt_box_autoadd_bool(self.memoryOnlyMode, serializer);
     sse_encode_opt_box_autoadd_u_32(self.windowWidth, serializer);
     sse_encode_opt_box_autoadd_u_32(self.windowHeight, serializer);
     sse_encode_opt_box_autoadd_bool(self.windowUserResized, serializer);

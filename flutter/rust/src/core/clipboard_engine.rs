@@ -1,13 +1,15 @@
 #[cfg(not(target_os = "linux"))]
 use arboard::Clipboard;
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 #[cfg(not(target_os = "linux"))]
 use std::io::Cursor;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::OnceLock;
 
-use crate::core::{consts, storage};
+use crate::core::{consts, crypto, storage};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClipboardItem {
@@ -40,6 +42,81 @@ pub struct ClipboardItem {
 
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 static IMAGES_DIR: OnceLock<PathBuf> = OnceLock::new();
+static MEMORY_ONLY_MODE: AtomicBool = AtomicBool::new(false);
+static MEM_IMAGES: OnceLock<Mutex<HashMap<String, Vec<u8>>>> = OnceLock::new();
+
+fn mem_images() -> &'static Mutex<HashMap<String, Vec<u8>>> {
+    MEM_IMAGES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn memory_only_mode() -> bool {
+    MEMORY_ONLY_MODE.load(Ordering::SeqCst)
+}
+
+pub fn set_memory_only_mode(enabled: bool) {
+    MEMORY_ONLY_MODE.store(enabled, Ordering::SeqCst);
+}
+
+/// Switch between disk-backed and memory-only storage without losing active
+/// in-memory history or thumbnails. Enabling purges persisted history/images
+/// from disk; disabling flushes the current in-memory state back to disk.
+pub fn switch_memory_only_mode(enabled: bool, history: &[ClipboardItem]) -> Result<(), String> {
+    if enabled == memory_only_mode() {
+        return Ok(());
+    }
+    if enabled {
+        // Pull active on-disk images into memory before removing disk copies.
+        let mut loaded = HashMap::new();
+        for item in history {
+            if let Some(ref rel) = item.image_path {
+                if let Some(bytes) = read_image_file_from_disk(rel) {
+                    loaded.insert(rel.clone(), bytes);
+                }
+            }
+        }
+        *mem_images().lock() = loaded;
+        set_memory_only_mode(true);
+        purge_persisted_history();
+        Ok(())
+    } else {
+        set_memory_only_mode(false);
+        let pending = {
+            let guard = mem_images().lock();
+            history
+                .iter()
+                .filter_map(|item| {
+                    let rel = item.image_path.as_ref()?;
+                    guard.get(rel).map(|bytes| (rel.clone(), bytes.clone()))
+                })
+                .collect::<Vec<_>>()
+        };
+        for (rel, bytes) in pending {
+            if let Some(safe_rel) = safe_image_path(&rel) {
+                let encoded = crypto::encrypt_for_storage(&bytes)?;
+                let abs = data_dir().join(safe_rel);
+                storage::atomic_write_without_backup(&abs, &encoded)?;
+            }
+        }
+        if let Err(error) = save_history(history) {
+            set_memory_only_mode(true);
+            return Err(error);
+        }
+        mem_images().lock().clear();
+        Ok(())
+    }
+}
+
+fn purge_persisted_history() {
+    storage::remove_file_and_backup(&get_storage_path());
+    if let Ok(entries) = std::fs::read_dir(images_dir()) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|ext| ext == "png") {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+}
 
 /// Root My ClipHist data dir (e.g. ~/.local/share/my-cliphist).
 /// Cached via `OnceLock` so `create_dir_all` runs only once.
@@ -69,14 +146,10 @@ pub fn get_storage_path() -> PathBuf {
     data_dir().join("history.json")
 }
 
-/// Write a clipboard image to `<images_dir>/<id>.png` and return its
-/// storage-relative path (`images/<id>.png`) for serialization in the JSON.
-/// Returns `None` if the file could not be written.
-///
-/// Atomic: write to a temp sibling then rename, so a crash mid-write cannot
-/// leave a half-decoded PNG that the frontend would later fail to load.
+/// Write a clipboard image to `<images_dir>/<id>.png` (encrypted on Windows,
+/// or held in memory when `memory_only_mode` is on) and return its
+/// storage-relative path (`images/<id>.png`).
 pub fn save_image_file(id: usize, png: &[u8]) -> Option<String> {
-    let abs = images_dir().join(format!("{}.png", id));
     if png.len() as u64 > consts::MAX_IMAGE_FILE_SIZE {
         crate::core::log::write_log(&format!(
             "Encoded image too large ({} bytes), skipping",
@@ -84,8 +157,21 @@ pub fn save_image_file(id: usize, png: &[u8]) -> Option<String> {
         ));
         return None;
     }
-    match storage::atomic_write_without_backup(&abs, png) {
-        Ok(()) => Some(format!("images/{id}.png")),
+    let rel = format!("images/{id}.png");
+    if memory_only_mode() {
+        mem_images().lock().insert(rel.clone(), png.to_vec());
+        return Some(rel);
+    }
+    let encoded = match crypto::encrypt_for_storage(png) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            crate::core::log::write_log(&format!("Failed to encrypt image {rel}: {error}"));
+            return None;
+        }
+    };
+    let abs = images_dir().join(format!("{id}.png"));
+    match storage::atomic_write_without_backup(&abs, &encoded) {
+        Ok(()) => Some(rel),
         Err(error) => {
             crate::core::log::write_log(&format!("Failed to write image file {abs:?}: {error}"));
             None
@@ -93,16 +179,44 @@ pub fn save_image_file(id: usize, png: &[u8]) -> Option<String> {
     }
 }
 
-/// Read an image file by its storage-relative path (`images/<id>.png`).
-pub fn read_image_file(rel: &str) -> Option<Vec<u8>> {
+fn read_image_file_from_disk(rel: &str) -> Option<Vec<u8>> {
     let safe_rel = safe_image_path(rel)?;
     let abs = data_dir().join(safe_rel);
     let metadata = std::fs::metadata(&abs).ok()?;
-    if !metadata.is_file() || metadata.len() > consts::MAX_IMAGE_FILE_SIZE {
+    let max_on_disk = consts::MAX_IMAGE_FILE_SIZE.saturating_add(crypto::ENCRYPTION_OVERHEAD);
+    if !metadata.is_file() || metadata.len() > max_on_disk {
         crate::core::log::write_log(&format!("Rejected invalid image file {abs:?}"));
         return None;
     }
-    std::fs::read(abs).ok()
+    let raw = std::fs::read(&abs).ok()?;
+    let (plain, was_encrypted) = match crypto::decrypt_from_storage(&raw) {
+        Ok(res) => res,
+        Err(error) => {
+            crate::core::log::write_log(&format!("Failed to decrypt image file {abs:?}: {error}"));
+            return None;
+        }
+    };
+    if plain.len() as u64 > consts::MAX_IMAGE_FILE_SIZE {
+        return None;
+    }
+    // Transparently upgrade legacy plaintext PNG files on Windows.
+    if crypto::encryption_enabled() && !was_encrypted && !memory_only_mode() {
+        if let Ok(encoded) = crypto::encrypt_for_storage(&plain) {
+            let _ = storage::atomic_write_without_backup(&abs, &encoded);
+        }
+    }
+    Some(plain)
+}
+
+/// Read an image file by its storage-relative path (`images/<id>.png`).
+pub fn read_image_file(rel: &str) -> Option<Vec<u8>> {
+    if let Some(bytes) = mem_images().lock().get(rel) {
+        return Some(bytes.clone());
+    }
+    if memory_only_mode() {
+        return None;
+    }
+    read_image_file_from_disk(rel)
 }
 
 fn safe_image_path(rel: &str) -> Option<&std::path::Path> {
@@ -121,6 +235,7 @@ fn safe_image_path(rel: &str) -> Option<&std::path::Path> {
 /// Best-effort removal of an image file referenced by `path`.
 pub fn delete_image_file(path: &Option<String>) {
     if let Some(rel) = path {
+        mem_images().lock().remove(rel);
         let Some(safe_rel) = safe_image_path(rel) else {
             return;
         };
@@ -129,10 +244,11 @@ pub fn delete_image_file(path: &Option<String>) {
     }
 }
 
-/// Atomically persist history: write a temp file, then rename over the
-/// target. Avoids leaving a half-written JSON if the process is interrupted
-/// mid-write. The payload is now small (images are external), so this is cheap.
+/// Atomically persist history (encrypted on Windows; skipped in memory-only mode).
 pub fn save_history(items: &[ClipboardItem]) -> Result<(), String> {
+    if memory_only_mode() {
+        return Ok(());
+    }
     let json =
         serde_json::to_vec(items).map_err(|e| format!("Failed to serialize history: {}", e))?;
     if json.len() as u64 > consts::MAX_HISTORY_FILE_SIZE {
@@ -142,22 +258,31 @@ pub fn save_history(items: &[ClipboardItem]) -> Result<(), String> {
             consts::MAX_HISTORY_FILE_SIZE
         ));
     }
+    let encoded = crypto::encrypt_for_storage(&json)?;
     let path = get_storage_path();
-    storage::atomic_write(&path, &json)
+    storage::atomic_write(&path, &encoded)
 }
 
 pub fn load_history() -> Vec<ClipboardItem> {
+    if memory_only_mode() {
+        crate::core::log::write_log("load_history: skipped (memory-only mode)");
+        return Vec::new();
+    }
     crate::core::log::write_log("load_history: start");
     let path = get_storage_path();
     crate::core::log::write_log(&format!("load_history: path={:?}", path));
-    match storage::load_json_with_backup::<Vec<ClipboardItem>>(&path, consts::MAX_HISTORY_FILE_SIZE)
-    {
-        Ok(Some(mut items)) => {
+    let max_on_disk = consts::MAX_HISTORY_FILE_SIZE.saturating_add(crypto::ENCRYPTION_OVERHEAD);
+    match storage::load_json_with_backup_and_transform::<Vec<ClipboardItem>, _>(
+        &path,
+        max_on_disk,
+        crypto::decrypt_from_storage,
+    ) {
+        Ok(Some((mut items, was_encrypted))) => {
             // Re-sanitize persisted rich text as a migration boundary. Older
             // versions may have stored HTML before the current allowlist was
             // introduced; rendering it must not revive remote images or old
             // unsafe attributes.
-            let mut changed = false;
+            let mut changed = crypto::encryption_enabled() && !was_encrypted && !items.is_empty();
             for item in &mut items {
                 if let Some(html) = item.html_content.take() {
                     let clean = crate::core::sanitize::sanitize_html(&html);

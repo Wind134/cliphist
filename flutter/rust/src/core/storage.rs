@@ -313,11 +313,28 @@ pub fn load_json_with_backup<T: DeserializeOwned>(
     path: &Path,
     max_bytes: u64,
 ) -> Result<Option<T>, String> {
+    load_json_with_backup_and_transform(path, max_bytes, |bytes| Ok((bytes.to_vec(), false)))
+        .map(|opt| opt.map(|(value, _)| value))
+}
+
+pub fn load_json_with_backup_and_transform<T, F>(
+    path: &Path,
+    max_bytes: u64,
+    decode: F,
+) -> Result<Option<(T, bool)>, String>
+where
+    T: DeserializeOwned,
+    F: Fn(&[u8]) -> Result<(Vec<u8>, bool), String>,
+{
     match read_limited(path, max_bytes) {
-        Ok(Some(bytes)) => match serde_json::from_slice(&bytes) {
-            Ok(value) => {
+        Ok(Some(bytes)) => match decode(&bytes).and_then(|(plain, transformed)| {
+            serde_json::from_slice::<T>(&plain)
+                .map(|value| (value, transformed))
+                .map_err(|e| e.to_string())
+        }) {
+            Ok((value, transformed)) => {
                 ensure_private_file(path)?;
-                return Ok(Some(value));
+                return Ok(Some((value, transformed)));
             }
             Err(error) => {
                 let quarantined = quarantine(path)?;
@@ -344,11 +361,18 @@ pub fn load_json_with_backup<T: DeserializeOwned>(
     let Some(bytes) = read_limited(&backup, max_bytes)? else {
         return Ok(None);
     };
-    let value = serde_json::from_slice(&bytes)
+    let (plain, transformed) = decode(&bytes)
+        .map_err(|e| format!("Backup payload {backup:?} could not be decoded: {e}"))?;
+    let value = serde_json::from_slice(&plain)
         .map_err(|e| format!("Backup JSON {backup:?} is invalid: {e}"))?;
     atomic_write_raw(path, &bytes)?;
     crate::core::log::write_log(&format!("Recovered {path:?} from {backup:?}"));
-    Ok(Some(value))
+    Ok(Some((value, transformed)))
+}
+
+pub fn remove_file_and_backup(path: &Path) {
+    let _ = std::fs::remove_file(path);
+    let _ = std::fs::remove_file(backup_path(path));
 }
 
 #[cfg(test)]

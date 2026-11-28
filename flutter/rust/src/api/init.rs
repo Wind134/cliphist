@@ -67,8 +67,9 @@ pub fn init_app_state() -> Result<(), String> {
     std::panic::set_hook(Box::new(|pi| log::write_log(&format!("PANIC: {}", pi))));
 
     log::write_log("ClipHist starting (flutter/rust core)...");
-    let history = Arc::new(Mutex::new(clipboard_engine::load_history()));
     let startup_settings = settings_store::load_settings();
+    clipboard_engine::set_memory_only_mode(startup_settings.memory_only_mode);
+    let history = Arc::new(Mutex::new(clipboard_engine::load_history()));
     log::write_log("load_history done");
     let counter = Arc::new(Mutex::new(
         history.lock().iter().map(|i| i.id).max().unwrap_or(0),

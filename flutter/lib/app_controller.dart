@@ -603,6 +603,18 @@ class ClipHistController with WindowListener, TrayListener {
     }
   }
 
+  /// Toggle runtime clipboard recording pause (privacy mode) and keep the tray
+  /// menu checkbox synchronized.
+  Future<void> setRecordingPaused(bool paused) async {
+    api_settings.setRecordingPaused(paused: paused);
+    container.read(recordingPausedProvider.notifier).state = paused;
+    try {
+      await _setTrayContextMenu();
+    } catch (e) {
+      api_clipboard.feLog(message: 'recording pause tray refresh failed: $e');
+    }
+  }
+
   Future<void> _setupTray() async {
     // tray_manager's Windows SetIcon uses LoadImage(IMAGE_ICON, LR_LOADFROMFILE),
     // which only reads .ico/.cur/.ani — a .png returns NULL and the icon is
@@ -637,6 +649,7 @@ class ClipHistController with WindowListener, TrayListener {
 
   Future<void> _setTrayContextMenu() async {
     final fullscreenMode = container.read(settingsProvider).gameMode;
+    final recordingPaused = container.read(recordingPausedProvider);
     await trayManager.setContextMenu(
       Menu(
         items: [
@@ -669,6 +682,18 @@ class ClipHistController with WindowListener, TrayListener {
               } catch (e) {
                 api_clipboard.feLog(message: 'tray fullscreen mode failed: $e');
               }
+            },
+          ),
+          MenuItem.checkbox(
+            key: 'recording-paused',
+            label: '暂停记录（隐私模式）',
+            checked: recordingPaused,
+            onClick: (_) async {
+              final next = !container.read(recordingPausedProvider);
+              api_clipboard.feLog(
+                message: 'tray menu: recording paused ${next ? "on" : "off"}',
+              );
+              await setRecordingPaused(next);
             },
           ),
           MenuItem.separator(),

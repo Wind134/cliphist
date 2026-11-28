@@ -22,6 +22,9 @@ pub struct Settings {
     /// foreground (Windows only). Missing in old files → defaults to `true`.
     pub auto_fullscreen_mode: bool,
     pub retention_days: u32,
+    /// Keep clipboard history strictly in memory without writing history or
+    /// image files to disk. Missing in old files → defaults to `false`.
+    pub memory_only_mode: bool,
     pub window_width: u32,
     pub window_height: u32,
     pub window_user_resized: bool,
@@ -52,6 +55,7 @@ pub struct SettingsPatch {
     pub game_mode: Option<bool>,
     pub auto_fullscreen_mode: Option<bool>,
     pub retention_days: Option<u32>,
+    pub memory_only_mode: Option<bool>,
     pub window_width: Option<u32>,
     pub window_height: Option<u32>,
     pub window_user_resized: Option<bool>,
@@ -77,6 +81,7 @@ impl Default for Settings {
             game_mode: false,
             auto_fullscreen_mode: true,
             retention_days: 3,
+            memory_only_mode: false,
             window_width: 400,
             window_height: 600,
             window_user_resized: false,
@@ -244,6 +249,7 @@ mod tests {
         assert_eq!(settings.hotkey, Settings::default().hotkey);
         assert!(!settings.game_mode);
         assert!(settings.auto_fullscreen_mode);
+        assert!(!settings.memory_only_mode);
         assert_eq!(settings.window_width, Settings::default().window_width);
         assert!(!settings.window_positioned);
         assert!(settings.window_adaptive);

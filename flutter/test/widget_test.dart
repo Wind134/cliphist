@@ -26,6 +26,7 @@ const testSettings = Settings(
   gameMode: false,
   autoFullscreenMode: true,
   retentionDays: 3,
+  memoryOnlyMode: false,
   windowWidth: 320,
   windowHeight: 400,
   windowUserResized: true,
@@ -49,6 +50,7 @@ const layoutSettings = Settings(
   gameMode: false,
   autoFullscreenMode: true,
   retentionDays: 3,
+  memoryOnlyMode: false,
   windowWidth: 400,
   windowHeight: 600,
   windowUserResized: true,
@@ -535,6 +537,13 @@ void main() {
     expect(find.text('全屏模式'), findsOneWidget);
     expect(find.textContaining('双击快捷键不生效'), findsOneWidget);
     expect(find.textContaining('游戏模式'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('仅内存模式'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('暂停记录'), findsOneWidget);
+    expect(find.text('仅内存模式'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -3000));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -544,7 +553,11 @@ void main() {
   testWidgets('status bar explains manual and automatic fullscreen mode', (
     tester,
   ) async {
-    Future<void> pumpBar({required bool manual, required bool auto}) {
+    Future<void> pumpBar({
+      required bool manual,
+      required bool auto,
+      bool recordingPaused = false,
+    }) {
       return tester.pumpWidget(
         MaterialApp(
           theme: cliphistTheme(),
@@ -553,6 +566,7 @@ void main() {
               helperConnected: true,
               fullscreenMode: manual,
               autoFullscreen: auto,
+              recordingPaused: recordingPaused,
               doubleTapKey: 'Ctrl',
             ),
           ),
@@ -573,6 +587,9 @@ void main() {
     await pumpBar(manual: true, auto: true);
     expect(find.text('全屏模式 · 双击快捷键已暂停'), findsOneWidget);
     expect(find.textContaining('游戏模式'), findsNothing);
+
+    await pumpBar(manual: false, auto: false, recordingPaused: true);
+    expect(find.text('隐私模式 · 已暂停记录'), findsOneWidget);
   });
 
   test('acrylic theme uses a translucent scaffold', () {

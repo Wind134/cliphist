@@ -38,7 +38,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1397174423;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1398474012;
 
 // Section: executor
 
@@ -426,6 +426,67 @@ fn wire__crate__api__history__move_to_top_impl(
                     Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__settings__recording_paused_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "recording_paused",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Result::<_, ()>::Ok(crate::api::settings::recording_paused())?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__settings__set_recording_paused_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "set_recording_paused",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_paused = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Result::<_, ()>::Ok({
+                    crate::api::settings::set_recording_paused(api_paused);
+                })?;
+                Ok(output_ok)
+            })())
         },
     )
 }
@@ -929,6 +990,7 @@ impl SseDecode for crate::core::settings_store::Settings {
         let mut var_gameMode = <bool>::sse_decode(deserializer);
         let mut var_autoFullscreenMode = <bool>::sse_decode(deserializer);
         let mut var_retentionDays = <u32>::sse_decode(deserializer);
+        let mut var_memoryOnlyMode = <bool>::sse_decode(deserializer);
         let mut var_windowWidth = <u32>::sse_decode(deserializer);
         let mut var_windowHeight = <u32>::sse_decode(deserializer);
         let mut var_windowUserResized = <bool>::sse_decode(deserializer);
@@ -950,6 +1012,7 @@ impl SseDecode for crate::core::settings_store::Settings {
             game_mode: var_gameMode,
             auto_fullscreen_mode: var_autoFullscreenMode,
             retention_days: var_retentionDays,
+            memory_only_mode: var_memoryOnlyMode,
             window_width: var_windowWidth,
             window_height: var_windowHeight,
             window_user_resized: var_windowUserResized,
@@ -977,6 +1040,7 @@ impl SseDecode for crate::core::settings_store::SettingsPatch {
         let mut var_gameMode = <Option<bool>>::sse_decode(deserializer);
         let mut var_autoFullscreenMode = <Option<bool>>::sse_decode(deserializer);
         let mut var_retentionDays = <Option<u32>>::sse_decode(deserializer);
+        let mut var_memoryOnlyMode = <Option<bool>>::sse_decode(deserializer);
         let mut var_windowWidth = <Option<u32>>::sse_decode(deserializer);
         let mut var_windowHeight = <Option<u32>>::sse_decode(deserializer);
         let mut var_windowUserResized = <Option<bool>>::sse_decode(deserializer);
@@ -998,6 +1062,7 @@ impl SseDecode for crate::core::settings_store::SettingsPatch {
             game_mode: var_gameMode,
             auto_fullscreen_mode: var_autoFullscreenMode,
             retention_days: var_retentionDays,
+            memory_only_mode: var_memoryOnlyMode,
             window_width: var_windowWidth,
             window_height: var_windowHeight,
             window_user_resized: var_windowUserResized,
@@ -1067,28 +1132,28 @@ fn pde_ffi_dispatcher_primary_impl(
         10 => wire__crate__api__init__init_app_impl(port, ptr, rust_vec_len, data_len),
         11 => wire__crate__api__init__init_app_state_impl(port, ptr, rust_vec_len, data_len),
         12 => wire__crate__api__history__move_to_top_impl(port, ptr, rust_vec_len, data_len),
-        13 => {
+        15 => {
             wire__crate__api__clipboard__simulate_paste_cmd_impl(port, ptr, rust_vec_len, data_len)
         }
-        14 => wire__crate__api__stream__stream_clipboard_changed_impl(
+        16 => wire__crate__api__stream__stream_clipboard_changed_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        15 => {
+        17 => {
             wire__crate__api__stream__stream_helper_status_impl(port, ptr, rust_vec_len, data_len)
         }
-        16 => {
+        18 => {
             wire__crate__api__stream__stream_history_replace_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__stream__stream_item_moved_to_top_impl(
+        19 => wire__crate__api__stream__stream_item_moved_to_top_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        19 => wire__crate__api__settings__update_settings_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__settings__update_settings_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1105,10 +1170,12 @@ fn pde_ffi_dispatcher_sync_impl(
         6 => wire__crate__api__clipboard__fe_log_impl(ptr, rust_vec_len, data_len),
         7 => wire__crate__api__history__get_history_impl(ptr, rust_vec_len, data_len),
         9 => wire__crate__api__settings__get_settings_impl(ptr, rust_vec_len, data_len),
-        18 => {
+        13 => wire__crate__api__settings__recording_paused_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__settings__set_recording_paused_impl(ptr, rust_vec_len, data_len),
+        20 => {
             wire__crate__api__stream__take_pending_window_action_impl(ptr, rust_vec_len, data_len)
         }
-        20 => wire__crate__api__settings__validate_hotkey_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__settings__validate_hotkey_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1160,6 +1227,7 @@ impl flutter_rust_bridge::IntoDart for crate::core::settings_store::Settings {
             self.game_mode.into_into_dart().into_dart(),
             self.auto_fullscreen_mode.into_into_dart().into_dart(),
             self.retention_days.into_into_dart().into_dart(),
+            self.memory_only_mode.into_into_dart().into_dart(),
             self.window_width.into_into_dart().into_dart(),
             self.window_height.into_into_dart().into_dart(),
             self.window_user_resized.into_into_dart().into_dart(),
@@ -1199,6 +1267,7 @@ impl flutter_rust_bridge::IntoDart for crate::core::settings_store::SettingsPatc
             self.game_mode.into_into_dart().into_dart(),
             self.auto_fullscreen_mode.into_into_dart().into_dart(),
             self.retention_days.into_into_dart().into_dart(),
+            self.memory_only_mode.into_into_dart().into_dart(),
             self.window_width.into_into_dart().into_dart(),
             self.window_height.into_into_dart().into_dart(),
             self.window_user_resized.into_into_dart().into_dart(),
@@ -1438,6 +1507,7 @@ impl SseEncode for crate::core::settings_store::Settings {
         <bool>::sse_encode(self.game_mode, serializer);
         <bool>::sse_encode(self.auto_fullscreen_mode, serializer);
         <u32>::sse_encode(self.retention_days, serializer);
+        <bool>::sse_encode(self.memory_only_mode, serializer);
         <u32>::sse_encode(self.window_width, serializer);
         <u32>::sse_encode(self.window_height, serializer);
         <bool>::sse_encode(self.window_user_resized, serializer);
@@ -1464,6 +1534,7 @@ impl SseEncode for crate::core::settings_store::SettingsPatch {
         <Option<bool>>::sse_encode(self.game_mode, serializer);
         <Option<bool>>::sse_encode(self.auto_fullscreen_mode, serializer);
         <Option<u32>>::sse_encode(self.retention_days, serializer);
+        <Option<bool>>::sse_encode(self.memory_only_mode, serializer);
         <Option<u32>>::sse_encode(self.window_width, serializer);
         <Option<u32>>::sse_encode(self.window_height, serializer);
         <Option<bool>>::sse_encode(self.window_user_resized, serializer);

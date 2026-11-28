@@ -21,6 +21,7 @@ pub fn update_settings(patch: SettingsPatch) -> Result<Settings, String> {
     let double_tap_change = patch.double_tap_key.clone();
     let game_mode_change = patch.game_mode;
     let auto_fullscreen_change = patch.auto_fullscreen_mode;
+    let memory_only_change = patch.memory_only_mode;
 
     if let Some(v) = patch.close_to_tray {
         next.close_to_tray = v;
@@ -49,6 +50,9 @@ pub fn update_settings(patch: SettingsPatch) -> Result<Settings, String> {
     }
     if let Some(v) = patch.retention_days {
         next.retention_days = v;
+    }
+    if let Some(v) = patch.memory_only_mode {
+        next.memory_only_mode = v;
     }
     if let Some(v) = patch.window_width {
         next.window_width = v;
@@ -106,8 +110,26 @@ pub fn update_settings(patch: SettingsPatch) -> Result<Settings, String> {
         // detector tick. Turning it on is picked up by the detector loop.
         crate::core::shortcut_engine::set_auto_fullscreen_active(false);
     }
+    if let Some(v) = memory_only_change {
+        let snapshot = st.history.lock().clone();
+        if let Err(error) = crate::core::clipboard_engine::switch_memory_only_mode(v, &snapshot) {
+            log::write_log(&format!("switch_memory_only_mode({v}) failed: {error}"));
+        }
+    }
 
     Ok(next)
+}
+
+/// Whether clipboard recording is temporarily paused (privacy mode).
+#[flutter_rust_bridge::frb(sync)]
+pub fn recording_paused() -> bool {
+    crate::core::background::recording_paused()
+}
+
+/// Toggle temporary clipboard recording pause (privacy mode).
+#[flutter_rust_bridge::frb(sync)]
+pub fn set_recording_paused(paused: bool) {
+    crate::core::background::set_recording_paused(paused);
 }
 
 /// Whether 全屏模式 is currently on because a fullscreen app is in the

@@ -29,6 +29,10 @@ final helperConnectedProvider = StateProvider<bool>((ref) => false);
 /// controller; the manual switch lives in [Settings.gameMode].
 final autoFullscreenActiveProvider = StateProvider<bool>((ref) => false);
 
+/// Whether clipboard recording is temporarily paused (privacy mode).
+/// Runtime-only; always resets to false on next launch.
+final recordingPausedProvider = StateProvider<bool>((ref) => false);
+
 /// Ephemeral toast message. Held as state so any part of the UI can surface
 /// feedback.
 final toastMessageProvider = StateProvider<String>((ref) => '');
