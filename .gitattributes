@@ -1,0 +1,5 @@
+# Flutter `pub get` always writes plugin registrants with LF; pin LF so Windows
+# `core.autocrlf=true` does not mark them dirty after every pub get.
+flutter/*/flutter/generated_plugin_registrant.* text eol=lf
+flutter/*/flutter/generated_plugins.cmake text eol=lf
+flutter/macos/Flutter/GeneratedPluginRegistrant.swift text eol=lf
