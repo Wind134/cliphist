@@ -156,9 +156,9 @@ fn clean_expired_history(history: &Arc<Mutex<Vec<ClipboardItem>>>, retention_day
         return;
     }
 
-    let Some(cutoff) =
-        chrono::Local::now().checked_sub_signed(chrono::Duration::days(i64::from(retention_days)))
-    else {
+    let Ok(cutoff) = jiff::Zoned::now().checked_sub(jiff::SignedDuration::from_hours(
+        i64::from(retention_days) * 24,
+    )) else {
         log::write_log("Retention cutoff overflowed; skipping cleanup");
         return;
     };
@@ -169,7 +169,7 @@ fn clean_expired_history(history: &Arc<Mutex<Vec<ClipboardItem>>>, retention_day
     let mut removed_images: Vec<Option<String>> = Vec::new();
     next.retain(|item| {
         let keep = if let Some(dt) = clipboard_engine::parse_timestamp(&item.timestamp) {
-            dt >= cutoff.naive_local()
+            dt >= cutoff.datetime()
         } else {
             true
         };
@@ -313,7 +313,7 @@ fn poll_clipboard(history: Arc<Mutex<Vec<ClipboardItem>>>, counter: Arc<Mutex<us
                         id,
                         content: text.clone(),
                         content_type,
-                        timestamp: chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+                        timestamp: clipboard_engine::now_timestamp(),
                         preview: clipboard_engine::make_preview(&text),
                         char_count: text.chars().count(),
                         image_path: None,
@@ -433,7 +433,7 @@ fn poll_clipboard(history: Arc<Mutex<Vec<ClipboardItem>>>, counter: Arc<Mutex<us
                     id,
                     content: preview.clone(),
                     content_type: "image".to_string(),
-                    timestamp: chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+                    timestamp: clipboard_engine::now_timestamp(),
                     preview,
                     char_count: png_bytes.len(),
                     image_path,

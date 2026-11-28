@@ -487,16 +487,17 @@ pub fn get_content_type(content: &str) -> String {
     }
 }
 
-pub fn parse_timestamp(ts: &str) -> Option<chrono::NaiveDateTime> {
-    use chrono::NaiveDateTime;
-    // 先尝试完整格式
-    if let Ok(dt) = NaiveDateTime::parse_from_str(ts, "%Y-%m-%d %H:%M:%S") {
+pub fn now_timestamp() -> String {
+    jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S").to_string()
+}
+
+pub fn parse_timestamp(ts: &str) -> Option<jiff::civil::DateTime> {
+    if let Ok(dt) = jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M:%S", ts) {
         return Some(dt);
     }
-    // 再尝试旧格式（视为今天）
-    if let Ok(time) = chrono::NaiveTime::parse_from_str(ts, "%H:%M:%S") {
-        let today = chrono::Local::now().date_naive();
-        return Some(today.and_time(time));
+    if let Ok(time) = jiff::civil::Time::strptime("%H:%M:%S", ts) {
+        let today = jiff::Zoned::now().date();
+        return Some(today.to_datetime(time));
     }
     None
 }

@@ -264,7 +264,7 @@ pub fn atomic_write_without_backup(path: &Path, bytes: &[u8]) -> Result<(), Stri
 }
 
 fn quarantine(path: &Path) -> Result<PathBuf, String> {
-    let timestamp = chrono::Utc::now().format("%Y%m%dT%H%M%S%.3fZ");
+    let timestamp = jiff::Timestamp::now().strftime("%Y%m%dT%H%M%S%.3fZ");
     let name = path
         .file_name()
         .and_then(|name| name.to_str())

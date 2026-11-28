@@ -22,7 +22,7 @@ pub fn move_to_top(id: usize) -> Result<(), String> {
         };
         let mut next = history.clone();
         let mut item = next.remove(pos);
-        item.timestamp = chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        item.timestamp = clipboard_engine::now_timestamp();
         next.insert(0, item);
         clipboard_engine::save_history(&next)?;
         *history = next;

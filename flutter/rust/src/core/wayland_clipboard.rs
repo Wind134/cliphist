@@ -235,7 +235,7 @@ fn capture_selection(
         id,
         content: text,
         content_type,
-        timestamp: chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+        timestamp: clipboard_engine::now_timestamp(),
         preview,
         char_count,
         image_path,

@@ -34,7 +34,7 @@ fn handle() -> &'static Mutex<LogWriter> {
 }
 
 pub fn write_log(msg: &str) {
-    let ts = chrono::Local::now().format("%Y-%m-%d %H:%M:%S%.3f");
+    let ts = jiff::Zoned::now().strftime("%Y-%m-%d %H:%M:%S%.3f");
     let message = truncate_char_boundary(msg, MAX_LOG_MESSAGE_BYTES);
     let line = format!("[{ts}] {message}\n");
     let mut guard = handle().lock();
