@@ -277,16 +277,25 @@ mod rdev_impl {
 
     pub fn simulate_paste() -> Result<(), String> {
         use rdev::{simulate, EventType, Key};
+        // On Windows, SendInput enqueues events in strict FIFO order so Ctrl+V
+        // press/release pairs need no gap; only hold V briefly so apps polling
+        // GetAsyncKeyState(VK_CONTROL) while handling WM_KEYDOWN see Ctrl down.
+        const HOLD_DELAY: std::time::Duration = std::time::Duration::from_millis(15);
+        #[cfg(target_os = "macos")]
+        const EDGE_DELAY: std::time::Duration = std::time::Duration::from_millis(5);
+
         simulate(&EventType::KeyPress(PASTE_MOD))
             .map_err(|e| format!("Simulate modifier press failed: {:?}", e))?;
-        std::thread::sleep(std::time::Duration::from_millis(30));
+        #[cfg(target_os = "macos")]
+        std::thread::sleep(EDGE_DELAY);
         if let Err(e) = simulate(&EventType::KeyPress(Key::KeyV)) {
             let _ = simulate(&EventType::KeyRelease(PASTE_MOD));
             return Err(format!("Simulate V press failed: {:?}", e));
         }
-        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::thread::sleep(HOLD_DELAY);
         let release_v = simulate(&EventType::KeyRelease(Key::KeyV));
-        std::thread::sleep(std::time::Duration::from_millis(30));
+        #[cfg(target_os = "macos")]
+        std::thread::sleep(EDGE_DELAY);
         let release_mod = simulate(&EventType::KeyRelease(PASTE_MOD));
         release_v.map_err(|e| format!("Simulate V release failed: {:?}", e))?;
         release_mod.map_err(|e| format!("Simulate modifier release failed: {:?}", e))?;

@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const testSettings = Settings(
   closeToTray: true,
+  hideAfterQuickPaste: true,
   zoomLevel: 2,
   hotkey: 'Ctrl+Shift+V',
   autoStart: false,
@@ -39,6 +40,7 @@ const testSettings = Settings(
 
 const layoutSettings = Settings(
   closeToTray: true,
+  hideAfterQuickPaste: true,
   zoomLevel: 1,
   hotkey: 'Ctrl+Shift+V',
   autoStart: false,
@@ -211,9 +213,48 @@ void main() {
 
     await tester.sendKeyDownEvent(LogicalKeyboardKey.digit2);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.digit2);
-    await tester.pump(const Duration(milliseconds: 130));
+    await tester.pump();
     expect(pastedId, BigInt.two);
+    // Drain DoubleTapGestureRecognizer's 40ms min-time timer from the tap above.
+    await tester.pump(const Duration(milliseconds: 50));
   });
+
+  testWidgets(
+    'quick-paste dispatches on fallback when key-up does not arrive',
+    (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          settingsProvider.overrideWith((ref) => testSettings),
+          historyProvider.overrideWith((ref) => testHistory),
+        ],
+      );
+      addTearDown(container.dispose);
+      BigInt? pastedId;
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: cliphistTheme(),
+            home: Scaffold(
+              body: HistoryView(onQuickPaste: (id) => pastedId = id),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('history-item-tap-1')));
+      await tester.pump();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.digit2);
+      await tester.pump(const Duration(milliseconds: 30));
+      expect(pastedId, isNull);
+
+      await tester.pump(const Duration(milliseconds: 70));
+      expect(pastedId, BigInt.two);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.digit2);
+      await tester.pump();
+    },
+  );
 
   testWidgets('history view fits the minimum window at 200% zoom', (
     tester,
@@ -479,6 +520,7 @@ void main() {
       ),
     );
     await tester.pump();
+    expect(find.text('数字键粘贴后隐藏窗口'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('窗口自适应'),
       200,

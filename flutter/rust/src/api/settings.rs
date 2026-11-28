@@ -25,6 +25,9 @@ pub fn update_settings(patch: SettingsPatch) -> Result<Settings, String> {
     if let Some(v) = patch.close_to_tray {
         next.close_to_tray = v;
     }
+    if let Some(v) = patch.hide_after_quick_paste {
+        next.hide_after_quick_paste = v;
+    }
     if let Some(v) = patch.auto_start {
         next.auto_start = v;
     }

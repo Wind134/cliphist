@@ -45,6 +45,9 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
   bool _quickPastePending = false;
   bool _searchFocused = false;
   BigInt? _previewId;
+  VoidCallback? _cancelQuickPasteWait;
+
+  static const Duration _quickPasteReleaseFallback = Duration(milliseconds: 90);
 
   @override
   void initState() {
@@ -59,6 +62,8 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
 
   @override
   void dispose() {
+    _cancelQuickPasteWait?.call();
+    _cancelQuickPasteWait = null;
     _searchCtrl.dispose();
     _scrollCtrl.dispose();
     _searchFocus.dispose();
@@ -138,7 +143,7 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     }
 
     final quickPasteIndex = quickPasteIndexForKey(key);
-    if (quickPasteIndex != null) return _quickPaste(quickPasteIndex);
+    if (quickPasteIndex != null) return _quickPaste(quickPasteIndex, key);
     if (key == LogicalKeyboardKey.arrowUp) {
       _moveSelection(-1);
       return KeyEventResult.handled;
@@ -163,27 +168,63 @@ class _HistoryViewState extends ConsumerState<HistoryView> {
     return KeyEventResult.ignored;
   }
 
-  KeyEventResult _quickPaste(int n) {
+  KeyEventResult _quickPaste(int n, LogicalKeyboardKey key) {
     final items = _filtered;
     if (n < 1 || n > items.length || n > 9) return KeyEventResult.ignored;
     if (_quickPastePending) return KeyEventResult.handled;
     final item = items[n - 1];
     _quickPastePending = true;
     _selectIndex(n - 1);
-    unawaited(_dispatchQuickPaste(item.id));
+    unawaited(_dispatchQuickPaste(item.id, key));
     return KeyEventResult.handled;
   }
 
-  Future<void> _dispatchQuickPaste(BigInt id) async {
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+  /// Wait until the digit key is released (so KeyUp does not leak to the
+  /// target window after focus switches), with a short fallback cap so held
+  /// keys or synthetic KeyDown-only events never stall.
+  Future<void> _waitForQuickPasteKeyRelease(LogicalKeyboardKey key) {
+    _cancelQuickPasteWait?.call();
+    final completer = Completer<void>();
+    Timer? timer;
+    late bool Function(KeyEvent) handler;
+
+    void finish() {
+      if (completer.isCompleted) return;
+      timer?.cancel();
+      HardwareKeyboard.instance.removeHandler(handler);
+      _cancelQuickPasteWait = null;
+      completer.complete();
+    }
+
+    handler = (KeyEvent event) {
+      if (event is KeyUpEvent && event.logicalKey == key) {
+        finish();
+      }
+      return false;
+    };
+
+    _cancelQuickPasteWait = finish;
+    HardwareKeyboard.instance.addHandler(handler);
+    timer = Timer(_quickPasteReleaseFallback, finish);
+    return completer.future;
+  }
+
+  Future<void> _dispatchQuickPaste(BigInt id, LogicalKeyboardKey key) async {
     try {
+      final releaseWait = _waitForQuickPasteKeyRelease(key);
       final override = widget.onQuickPaste;
       if (override != null) {
+        await releaseWait;
+        if (!mounted) return;
         override(id);
       } else {
-        await ClipHistController.instance.quickPaste(id);
+        await ClipHistController.instance.quickPaste(
+          id,
+          waitBeforeFocusYield: releaseWait,
+        );
       }
     } finally {
+      _cancelQuickPasteWait?.call();
       if (mounted) _quickPastePending = false;
     }
   }

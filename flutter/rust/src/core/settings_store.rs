@@ -8,6 +8,8 @@ const MAX_SETTINGS_FILE_SIZE: u64 = 1024 * 1024;
 #[serde(default)]
 pub struct Settings {
     pub close_to_tray: bool,
+    /// Hide the main window after a 1–9 quick paste. Missing in old files → defaults to `true`.
+    pub hide_after_quick_paste: bool,
     pub zoom_level: f32,
     pub hotkey: String,
     pub auto_start: bool,
@@ -41,6 +43,7 @@ pub struct Settings {
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct SettingsPatch {
     pub close_to_tray: Option<bool>,
+    pub hide_after_quick_paste: Option<bool>,
     pub zoom_level: Option<f32>,
     pub hotkey: Option<String>,
     pub auto_start: Option<bool>,
@@ -65,6 +68,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             close_to_tray: true,
+            hide_after_quick_paste: true,
             zoom_level: 1.0,
             hotkey: "Ctrl+Shift+V".to_string(),
             auto_start: false,
@@ -236,6 +240,7 @@ mod tests {
     fn missing_fields_migrate_to_defaults() {
         let settings: Settings = serde_json::from_str(r#"{"close_to_tray":false}"#).unwrap();
         assert!(!settings.close_to_tray);
+        assert!(settings.hide_after_quick_paste);
         assert_eq!(settings.hotkey, Settings::default().hotkey);
         assert!(!settings.game_mode);
         assert!(settings.auto_fullscreen_mode);
@@ -269,6 +274,26 @@ mod tests {
             serde_json::from_str(r#"{"auto_fullscreen_mode":false}"#).unwrap();
         assert_eq!(patch.auto_fullscreen_mode, Some(false));
         assert_eq!(patch.game_mode, None);
+    }
+
+    #[test]
+    fn hide_after_quick_paste_defaults_on_and_stays_backward_compatible() {
+        assert!(Settings::default().hide_after_quick_paste);
+
+        let legacy: Settings = serde_json::from_str(r#"{"close_to_tray":true}"#).unwrap();
+        assert!(legacy.hide_after_quick_paste);
+
+        let disabled: Settings =
+            serde_json::from_str(r#"{"hide_after_quick_paste":false}"#).unwrap();
+        assert!(!disabled.hide_after_quick_paste);
+
+        let json = serde_json::to_string(&disabled).unwrap();
+        let back: Settings = serde_json::from_str(&json).unwrap();
+        assert!(!back.hide_after_quick_paste);
+
+        let patch: SettingsPatch =
+            serde_json::from_str(r#"{"hide_after_quick_paste":false}"#).unwrap();
+        assert_eq!(patch.hide_after_quick_paste, Some(false));
     }
 
     #[test]

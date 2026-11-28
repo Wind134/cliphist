@@ -132,7 +132,7 @@ class ClipHistController with WindowListener, TrayListener {
     // pending flag is deterministic, cheap, and coalesces bursty triggers.
     _windowActionPoller?.cancel();
     _windowActionPoller = Timer.periodic(
-      const Duration(milliseconds: 80),
+      const Duration(milliseconds: 25),
       _pollPendingWindowAction,
     );
     // Automatic 全屏模式 (Windows only): the Rust detector flips an atomic
@@ -469,14 +469,15 @@ class ClipHistController with WindowListener, TrayListener {
     }
   }
 
-  /// Quick-paste path: copy the item, float it to the top, explicitly yield
-  /// focus, hide the window, wait for the target app to regain focus, then
-  /// simulate Ctrl+V. The window is hidden unconditionally
-  /// (paste is meaningless with the history window in the way). The
-  /// Native paste injection is best-effort; a missing Linux helper or denied
-  /// accessibility permission is surfaced as a toast instead of a silent
-  /// no-op.
-  Future<void> quickPaste(BigInt id) async {
+  /// Quick-paste path: copy the item (overlapping with [waitBeforeFocusYield]
+  /// such as waiting for digit KeyUp), yield focus (hiding the window when
+  /// `hideAfterQuickPaste` is enabled), wait for the target app to regain
+  /// focus, then simulate Ctrl/Cmd+V. LRU reordering runs off the paste
+  /// critical path so disk I/O never delays injection.
+  Future<void> quickPaste(
+    BigInt id, {
+    Future<void>? waitBeforeFocusYield,
+  }) async {
     if (_quickPasteRunning) {
       api_clipboard.feLog(message: 'quick paste: ignored duplicate id=$id');
       return;
@@ -484,33 +485,50 @@ class ClipHistController with WindowListener, TrayListener {
     _quickPasteRunning = true;
     api_clipboard.feLog(message: 'quick paste: start id=$id');
     try {
+      // Start copying immediately so clipboard write + image decoding overlap
+      // with waiting for the digit key release.
+      final copyFuture = api_clipboard.copyToClipboard(id: id);
       try {
-        await api_clipboard.copyToClipboard(id: id);
+        await copyFuture;
       } catch (e) {
         api_clipboard.feLog(message: 'quick paste: copy failed id=$id: $e');
         showToast(container, '复制失败: $e');
         return;
       }
-      try {
-        await api_history.moveToTop(id: id);
-      } catch (e) {
-        // Non-fatal — the copy already succeeded, but keep the reason visible.
-        api_clipboard.feLog(message: 'quick paste: reorder failed id=$id: $e');
+      unawaited(_moveToTopBestEffort(id));
+      if (waitBeforeFocusYield != null) {
+        await waitBeforeFocusYield;
       }
+
+      final hideAfterQuickPaste = container
+          .read(settingsProvider)
+          .hideAfterQuickPaste;
+      var hidForPaste = false;
       try {
+        if (_windowDanceRunning) {
+          await windowManager.setAlwaysOnTop(false);
+        }
         // Windows' Hide() only calls ShowWindow(SW_HIDE), which does not
         // deterministically activate the previously focused window. Blur()
         // explicitly activates the next visible native window first.
         if (Platform.isWindows || Platform.isMacOS) {
           await windowManager.blur();
+          if (hideAfterQuickPaste) {
+            await windowManager.hide();
+            hidForPaste = true;
+          }
+        } else {
+          await windowManager.hide();
+          hidForPaste = true;
         }
-        await windowManager.hide();
       } catch (e) {
         api_clipboard.feLog(message: 'quick paste: hide failed id=$id: $e');
         showToast(container, '无法切回上一个窗口: $e');
         return;
       }
-      api_clipboard.feLog(message: 'quick paste: window hidden id=$id');
+      api_clipboard.feLog(
+        message: 'quick paste: focus yielded (hidden=$hidForPaste) id=$id',
+      );
       await _waitForPasteTargetFocus();
       try {
         await api_clipboard.simulatePasteCmd();
@@ -521,31 +539,50 @@ class ClipHistController with WindowListener, TrayListener {
         );
         showToast(container, '自动粘贴暂不可用: $e');
       }
+      if (!hideAfterQuickPaste && hidForPaste) {
+        try {
+          await windowManager.show();
+        } catch (e) {
+          api_clipboard.feLog(
+            message: 'quick paste: restore window failed id=$id: $e',
+          );
+        }
+      }
     } finally {
       _quickPasteRunning = false;
     }
   }
 
+  Future<void> _moveToTopBestEffort(BigInt id) async {
+    try {
+      await api_history.moveToTop(id: id);
+    } catch (e) {
+      // Non-fatal — the copy already succeeded, but keep the reason visible.
+      api_clipboard.feLog(message: 'quick paste: reorder failed id=$id: $e');
+    }
+  }
+
   Future<void> _waitForPasteTargetFocus() async {
-    // isFocused is available on Windows/macOS. Polling avoids a fixed race,
-    // while the final settling delay gives the newly activated application a
-    // chance to finish its focus handlers before Ctrl/Cmd+V arrives.
+    // Check isFocused immediately first since blur()/hide() usually transfer
+    // focus synchronously on Windows/macOS, then allow a short settle window
+    // for the target app's focus handler before Ctrl/Cmd+V arrives.
     if (Platform.isWindows || Platform.isMacOS) {
-      final deadline = DateTime.now().add(const Duration(milliseconds: 600));
-      while (DateTime.now().isBefore(deadline)) {
-        await Future<void>.delayed(const Duration(milliseconds: 40));
+      final deadline = DateTime.now().add(const Duration(milliseconds: 350));
+      while (true) {
         try {
           if (!await windowManager.isFocused()) break;
         } catch (_) {
           break;
         }
+        if (!DateTime.now().isBefore(deadline)) break;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       await Future<void>.delayed(
-        Duration(milliseconds: Platform.isWindows ? 220 : 120),
+        Duration(milliseconds: Platform.isWindows ? 20 : 25),
       );
       return;
     }
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await Future<void>.delayed(const Duration(milliseconds: 80));
   }
 
   /// Persist the manual 全屏模式 switch (stored as `gameMode` for backward

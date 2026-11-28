@@ -7,8 +7,14 @@ use crate::core::state;
 /// Copy an existing history item to the OS clipboard (text / rich / image),
 /// marking it self-written so the poll loop does not re-record it.
 pub fn copy_to_clipboard(id: usize) -> Result<(), String> {
-    let history = state::st().history.lock().clone();
-    clipboard_engine::copy_item_to_clipboard(&history, id)
+    let item = state::st()
+        .history
+        .lock()
+        .iter()
+        .find(|i| i.id == id)
+        .cloned()
+        .ok_or_else(|| "Item not found".to_string())?;
+    clipboard_engine::copy_single_item_to_clipboard(&item)
 }
 
 /// Forward a frontend log line into the shared `cliphist.log`. Truncated to a

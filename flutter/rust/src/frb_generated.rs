@@ -920,6 +920,7 @@ impl SseDecode for crate::core::settings_store::Settings {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_closeToTray = <bool>::sse_decode(deserializer);
+        let mut var_hideAfterQuickPaste = <bool>::sse_decode(deserializer);
         let mut var_zoomLevel = <f32>::sse_decode(deserializer);
         let mut var_hotkey = <String>::sse_decode(deserializer);
         let mut var_autoStart = <bool>::sse_decode(deserializer);
@@ -940,6 +941,7 @@ impl SseDecode for crate::core::settings_store::Settings {
         let mut var_listDensity = <String>::sse_decode(deserializer);
         return crate::core::settings_store::Settings {
             close_to_tray: var_closeToTray,
+            hide_after_quick_paste: var_hideAfterQuickPaste,
             zoom_level: var_zoomLevel,
             hotkey: var_hotkey,
             auto_start: var_autoStart,
@@ -966,6 +968,7 @@ impl SseDecode for crate::core::settings_store::SettingsPatch {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_closeToTray = <Option<bool>>::sse_decode(deserializer);
+        let mut var_hideAfterQuickPaste = <Option<bool>>::sse_decode(deserializer);
         let mut var_zoomLevel = <Option<f32>>::sse_decode(deserializer);
         let mut var_hotkey = <Option<String>>::sse_decode(deserializer);
         let mut var_autoStart = <Option<bool>>::sse_decode(deserializer);
@@ -986,6 +989,7 @@ impl SseDecode for crate::core::settings_store::SettingsPatch {
         let mut var_listDensity = <Option<String>>::sse_decode(deserializer);
         return crate::core::settings_store::SettingsPatch {
             close_to_tray: var_closeToTray,
+            hide_after_quick_paste: var_hideAfterQuickPaste,
             zoom_level: var_zoomLevel,
             hotkey: var_hotkey,
             auto_start: var_autoStart,
@@ -1147,6 +1151,7 @@ impl flutter_rust_bridge::IntoDart for crate::core::settings_store::Settings {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.close_to_tray.into_into_dart().into_dart(),
+            self.hide_after_quick_paste.into_into_dart().into_dart(),
             self.zoom_level.into_into_dart().into_dart(),
             self.hotkey.into_into_dart().into_dart(),
             self.auto_start.into_into_dart().into_dart(),
@@ -1185,6 +1190,7 @@ impl flutter_rust_bridge::IntoDart for crate::core::settings_store::SettingsPatc
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.close_to_tray.into_into_dart().into_dart(),
+            self.hide_after_quick_paste.into_into_dart().into_dart(),
             self.zoom_level.into_into_dart().into_dart(),
             self.hotkey.into_into_dart().into_dart(),
             self.auto_start.into_into_dart().into_dart(),
@@ -1423,6 +1429,7 @@ impl SseEncode for crate::core::settings_store::Settings {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.close_to_tray, serializer);
+        <bool>::sse_encode(self.hide_after_quick_paste, serializer);
         <f32>::sse_encode(self.zoom_level, serializer);
         <String>::sse_encode(self.hotkey, serializer);
         <bool>::sse_encode(self.auto_start, serializer);
@@ -1448,6 +1455,7 @@ impl SseEncode for crate::core::settings_store::SettingsPatch {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Option<bool>>::sse_encode(self.close_to_tray, serializer);
+        <Option<bool>>::sse_encode(self.hide_after_quick_paste, serializer);
         <Option<f32>>::sse_encode(self.zoom_level, serializer);
         <Option<String>>::sse_encode(self.hotkey, serializer);
         <Option<bool>>::sse_encode(self.auto_start, serializer);

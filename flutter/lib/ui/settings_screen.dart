@@ -338,6 +338,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                   SettingRow(
+                    title: '数字键粘贴后隐藏窗口',
+                    subtitle: '按 1–9 快捷粘贴后自动退出前台，关闭后窗口保持显示',
+                    trailing: AppSwitch(
+                      value: s.hideAfterQuickPaste,
+                      onChanged: (v) =>
+                          _save(SettingsPatch(hideAfterQuickPaste: v), '设置已保存'),
+                    ),
+                  ),
+                  SettingRow(
                     title: '静默启动',
                     subtitle: '启动时隐藏到$trayLabel',
                     trailing: AppSwitch(

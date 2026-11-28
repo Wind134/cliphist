@@ -8,6 +8,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 class Settings {
   final bool closeToTray;
+
+  /// Hide the main window after a 1–9 quick paste. Missing in old files → defaults to `true`.
+  final bool hideAfterQuickPaste;
   final double zoomLevel;
   final String hotkey;
   final bool autoStart;
@@ -39,6 +42,7 @@ class Settings {
 
   const Settings({
     required this.closeToTray,
+    required this.hideAfterQuickPaste,
     required this.zoomLevel,
     required this.hotkey,
     required this.autoStart,
@@ -62,6 +66,7 @@ class Settings {
   @override
   int get hashCode =>
       closeToTray.hashCode ^
+      hideAfterQuickPaste.hashCode ^
       zoomLevel.hashCode ^
       hotkey.hashCode ^
       autoStart.hashCode ^
@@ -87,6 +92,7 @@ class Settings {
       other is Settings &&
           runtimeType == other.runtimeType &&
           closeToTray == other.closeToTray &&
+          hideAfterQuickPaste == other.hideAfterQuickPaste &&
           zoomLevel == other.zoomLevel &&
           hotkey == other.hotkey &&
           autoStart == other.autoStart &&
@@ -113,6 +119,7 @@ class Settings {
 /// type-safe — no manual `serde_json::Value::get` + `as_*` casting.
 class SettingsPatch {
   final bool? closeToTray;
+  final bool? hideAfterQuickPaste;
   final double? zoomLevel;
   final String? hotkey;
   final bool? autoStart;
@@ -134,6 +141,7 @@ class SettingsPatch {
 
   const SettingsPatch({
     this.closeToTray,
+    this.hideAfterQuickPaste,
     this.zoomLevel,
     this.hotkey,
     this.autoStart,
@@ -157,6 +165,7 @@ class SettingsPatch {
   @override
   int get hashCode =>
       closeToTray.hashCode ^
+      hideAfterQuickPaste.hashCode ^
       zoomLevel.hashCode ^
       hotkey.hashCode ^
       autoStart.hashCode ^
@@ -182,6 +191,7 @@ class SettingsPatch {
       other is SettingsPatch &&
           runtimeType == other.runtimeType &&
           closeToTray == other.closeToTray &&
+          hideAfterQuickPaste == other.hideAfterQuickPaste &&
           zoomLevel == other.zoomLevel &&
           hotkey == other.hotkey &&
           autoStart == other.autoStart &&

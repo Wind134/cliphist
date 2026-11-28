@@ -545,13 +545,16 @@ pub fn take_self_set_hash() -> u64 {
     LAST_SELF_SET_HASH.swap(0, Ordering::SeqCst)
 }
 
-#[cfg(not(target_os = "linux"))]
 pub fn copy_item_to_clipboard(history: &[ClipboardItem], id: usize) -> Result<(), String> {
     let item = history
         .iter()
         .find(|i| i.id == id)
         .ok_or("Item not found")?;
+    copy_single_item_to_clipboard(item)
+}
 
+#[cfg(not(target_os = "linux"))]
+pub fn copy_single_item_to_clipboard(item: &ClipboardItem) -> Result<(), String> {
     let mut clipboard = Clipboard::new().map_err(|e| e.to_string())?;
 
     // Images are stored as external PNG files; load on demand.
@@ -600,13 +603,9 @@ pub fn copy_item_to_clipboard(history: &[ClipboardItem], id: usize) -> Result<()
 }
 
 #[cfg(target_os = "linux")]
-pub fn copy_item_to_clipboard(history: &[ClipboardItem], id: usize) -> Result<(), String> {
+pub fn copy_single_item_to_clipboard(item: &ClipboardItem) -> Result<(), String> {
     use wl_clipboard_rs::copy::{MimeSource, MimeType, Options, Source};
 
-    let item = history
-        .iter()
-        .find(|item| item.id == id)
-        .ok_or("Item not found")?;
     let mut sources = Vec::new();
 
     // New Wayland image records leave `content` empty. Do not expose the

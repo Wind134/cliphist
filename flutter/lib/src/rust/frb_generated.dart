@@ -854,28 +854,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Settings dco_decode_settings(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 19)
-      throw Exception('unexpected arr length: expect 19 but see ${arr.length}');
+    if (arr.length != 20)
+      throw Exception('unexpected arr length: expect 20 but see ${arr.length}');
     return Settings(
       closeToTray: dco_decode_bool(arr[0]),
-      zoomLevel: dco_decode_f_32(arr[1]),
-      hotkey: dco_decode_String(arr[2]),
-      autoStart: dco_decode_bool(arr[3]),
-      silentStart: dco_decode_bool(arr[4]),
-      doubleTapKey: dco_decode_String(arr[5]),
-      gameMode: dco_decode_bool(arr[6]),
-      autoFullscreenMode: dco_decode_bool(arr[7]),
-      retentionDays: dco_decode_u_32(arr[8]),
-      windowWidth: dco_decode_u_32(arr[9]),
-      windowHeight: dco_decode_u_32(arr[10]),
-      windowUserResized: dco_decode_bool(arr[11]),
-      windowX: dco_decode_i_32(arr[12]),
-      windowY: dco_decode_i_32(arr[13]),
-      windowPositioned: dco_decode_bool(arr[14]),
-      windowAdaptive: dco_decode_bool(arr[15]),
-      acrylicEnabled: dco_decode_bool(arr[16]),
-      themeMode: dco_decode_String(arr[17]),
-      listDensity: dco_decode_String(arr[18]),
+      hideAfterQuickPaste: dco_decode_bool(arr[1]),
+      zoomLevel: dco_decode_f_32(arr[2]),
+      hotkey: dco_decode_String(arr[3]),
+      autoStart: dco_decode_bool(arr[4]),
+      silentStart: dco_decode_bool(arr[5]),
+      doubleTapKey: dco_decode_String(arr[6]),
+      gameMode: dco_decode_bool(arr[7]),
+      autoFullscreenMode: dco_decode_bool(arr[8]),
+      retentionDays: dco_decode_u_32(arr[9]),
+      windowWidth: dco_decode_u_32(arr[10]),
+      windowHeight: dco_decode_u_32(arr[11]),
+      windowUserResized: dco_decode_bool(arr[12]),
+      windowX: dco_decode_i_32(arr[13]),
+      windowY: dco_decode_i_32(arr[14]),
+      windowPositioned: dco_decode_bool(arr[15]),
+      windowAdaptive: dco_decode_bool(arr[16]),
+      acrylicEnabled: dco_decode_bool(arr[17]),
+      themeMode: dco_decode_String(arr[18]),
+      listDensity: dco_decode_String(arr[19]),
     );
   }
 
@@ -883,28 +884,29 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SettingsPatch dco_decode_settings_patch(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 19)
-      throw Exception('unexpected arr length: expect 19 but see ${arr.length}');
+    if (arr.length != 20)
+      throw Exception('unexpected arr length: expect 20 but see ${arr.length}');
     return SettingsPatch(
       closeToTray: dco_decode_opt_box_autoadd_bool(arr[0]),
-      zoomLevel: dco_decode_opt_box_autoadd_f_32(arr[1]),
-      hotkey: dco_decode_opt_String(arr[2]),
-      autoStart: dco_decode_opt_box_autoadd_bool(arr[3]),
-      silentStart: dco_decode_opt_box_autoadd_bool(arr[4]),
-      doubleTapKey: dco_decode_opt_String(arr[5]),
-      gameMode: dco_decode_opt_box_autoadd_bool(arr[6]),
-      autoFullscreenMode: dco_decode_opt_box_autoadd_bool(arr[7]),
-      retentionDays: dco_decode_opt_box_autoadd_u_32(arr[8]),
-      windowWidth: dco_decode_opt_box_autoadd_u_32(arr[9]),
-      windowHeight: dco_decode_opt_box_autoadd_u_32(arr[10]),
-      windowUserResized: dco_decode_opt_box_autoadd_bool(arr[11]),
-      windowX: dco_decode_opt_box_autoadd_i_32(arr[12]),
-      windowY: dco_decode_opt_box_autoadd_i_32(arr[13]),
-      windowPositioned: dco_decode_opt_box_autoadd_bool(arr[14]),
-      windowAdaptive: dco_decode_opt_box_autoadd_bool(arr[15]),
-      acrylicEnabled: dco_decode_opt_box_autoadd_bool(arr[16]),
-      themeMode: dco_decode_opt_String(arr[17]),
-      listDensity: dco_decode_opt_String(arr[18]),
+      hideAfterQuickPaste: dco_decode_opt_box_autoadd_bool(arr[1]),
+      zoomLevel: dco_decode_opt_box_autoadd_f_32(arr[2]),
+      hotkey: dco_decode_opt_String(arr[3]),
+      autoStart: dco_decode_opt_box_autoadd_bool(arr[4]),
+      silentStart: dco_decode_opt_box_autoadd_bool(arr[5]),
+      doubleTapKey: dco_decode_opt_String(arr[6]),
+      gameMode: dco_decode_opt_box_autoadd_bool(arr[7]),
+      autoFullscreenMode: dco_decode_opt_box_autoadd_bool(arr[8]),
+      retentionDays: dco_decode_opt_box_autoadd_u_32(arr[9]),
+      windowWidth: dco_decode_opt_box_autoadd_u_32(arr[10]),
+      windowHeight: dco_decode_opt_box_autoadd_u_32(arr[11]),
+      windowUserResized: dco_decode_opt_box_autoadd_bool(arr[12]),
+      windowX: dco_decode_opt_box_autoadd_i_32(arr[13]),
+      windowY: dco_decode_opt_box_autoadd_i_32(arr[14]),
+      windowPositioned: dco_decode_opt_box_autoadd_bool(arr[15]),
+      windowAdaptive: dco_decode_opt_box_autoadd_bool(arr[16]),
+      acrylicEnabled: dco_decode_opt_box_autoadd_bool(arr[17]),
+      themeMode: dco_decode_opt_String(arr[18]),
+      listDensity: dco_decode_opt_String(arr[19]),
     );
   }
 
@@ -1176,6 +1178,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Settings sse_decode_settings(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_closeToTray = sse_decode_bool(deserializer);
+    var var_hideAfterQuickPaste = sse_decode_bool(deserializer);
     var var_zoomLevel = sse_decode_f_32(deserializer);
     var var_hotkey = sse_decode_String(deserializer);
     var var_autoStart = sse_decode_bool(deserializer);
@@ -1196,6 +1199,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_listDensity = sse_decode_String(deserializer);
     return Settings(
       closeToTray: var_closeToTray,
+      hideAfterQuickPaste: var_hideAfterQuickPaste,
       zoomLevel: var_zoomLevel,
       hotkey: var_hotkey,
       autoStart: var_autoStart,
@@ -1221,6 +1225,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   SettingsPatch sse_decode_settings_patch(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_closeToTray = sse_decode_opt_box_autoadd_bool(deserializer);
+    var var_hideAfterQuickPaste = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_zoomLevel = sse_decode_opt_box_autoadd_f_32(deserializer);
     var var_hotkey = sse_decode_opt_String(deserializer);
     var var_autoStart = sse_decode_opt_box_autoadd_bool(deserializer);
@@ -1241,6 +1246,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_listDensity = sse_decode_opt_String(deserializer);
     return SettingsPatch(
       closeToTray: var_closeToTray,
+      hideAfterQuickPaste: var_hideAfterQuickPaste,
       zoomLevel: var_zoomLevel,
       hotkey: var_hotkey,
       autoStart: var_autoStart,
@@ -1543,6 +1549,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_settings(Settings self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_bool(self.closeToTray, serializer);
+    sse_encode_bool(self.hideAfterQuickPaste, serializer);
     sse_encode_f_32(self.zoomLevel, serializer);
     sse_encode_String(self.hotkey, serializer);
     sse_encode_bool(self.autoStart, serializer);
@@ -1567,6 +1574,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_settings_patch(SettingsPatch self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_opt_box_autoadd_bool(self.closeToTray, serializer);
+    sse_encode_opt_box_autoadd_bool(self.hideAfterQuickPaste, serializer);
     sse_encode_opt_box_autoadd_f_32(self.zoomLevel, serializer);
     sse_encode_opt_String(self.hotkey, serializer);
     sse_encode_opt_box_autoadd_bool(self.autoStart, serializer);
