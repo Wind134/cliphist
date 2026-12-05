@@ -69,7 +69,8 @@ pub fn init_app_state() -> Result<(), String> {
     log::write_log("ClipHist starting (flutter/rust core)...");
     let startup_settings = settings_store::load_settings();
     clipboard_engine::set_memory_only_mode(startup_settings.memory_only_mode);
-    let history = Arc::new(Mutex::new(clipboard_engine::load_history()));
+    let (loaded_history, history_warning) = clipboard_engine::load_history_with_warning();
+    let history = Arc::new(Mutex::new(loaded_history));
     log::write_log("load_history done");
     let counter = Arc::new(Mutex::new(
         history.lock().iter().map(|i| i.id).max().unwrap_or(0),
@@ -110,5 +111,8 @@ pub fn init_app_state() -> Result<(), String> {
     }
 
     log::write_log("init_app_state complete, background tasks spawned");
+    if let Some(warning) = history_warning {
+        return Err(warning);
+    }
     Ok(())
 }

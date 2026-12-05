@@ -55,6 +55,7 @@ dependencies:
   package_info_plus: ^9.0.1
   url_launcher: ^6.3.2
   lucide_icons_flutter: ^4.0.3
+  crypto: ^3.0.7
 
 dev_dependencies:
   flutter_test:

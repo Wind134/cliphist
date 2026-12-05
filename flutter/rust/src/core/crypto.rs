@@ -60,7 +60,7 @@ pub(crate) fn decrypt_with_key(key: &[u8; 32], blob: &[u8]) -> Result<Vec<u8>, S
 #[cfg(target_os = "windows")]
 pub fn encrypt_for_storage(plaintext: &[u8]) -> Result<Vec<u8>, String> {
     let key = windows_key::get_or_init_key()?;
-    encrypt_with_key(key, plaintext)
+    encrypt_with_key(&key, plaintext)
 }
 
 #[cfg(not(target_os = "windows"))]
@@ -76,8 +76,8 @@ pub fn decrypt_from_storage(bytes: &[u8]) -> Result<(Vec<u8>, bool), String> {
     }
     #[cfg(target_os = "windows")]
     {
-        let key = windows_key::get_or_init_key()?;
-        decrypt_with_key(key, bytes).map(|pt| (pt, true))
+        let key = windows_key::get_existing_key()?;
+        decrypt_with_key(&key, bytes).map(|pt| (pt, true))
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -93,48 +93,119 @@ mod windows_key {
     use crate::core::storage;
     use aes_gcm::aead::rand_core::RngCore;
     use aes_gcm::aead::OsRng;
-    use std::path::PathBuf;
+    use parking_lot::Mutex;
+    use std::io::ErrorKind;
+    use std::path::{Path, PathBuf};
     use std::ptr;
-    use std::sync::OnceLock;
     use windows_sys::Win32::Foundation::LocalFree;
     use windows_sys::Win32::Security::Cryptography::{
         CryptProtectData, CryptUnprotectData, CRYPTPROTECT_UI_FORBIDDEN, CRYPT_INTEGER_BLOB,
     };
 
     const MAX_KEY_FILE_SIZE: u64 = 64 * 1024;
-    static MASTER_KEY: OnceLock<Result<[u8; 32], String>> = OnceLock::new();
+    static MASTER_KEY: Mutex<Option<[u8; 32]>> = Mutex::new(None);
+
+    enum KeyRead {
+        Missing,
+        Valid([u8; 32]),
+        Corrupt(String),
+    }
 
     fn key_path() -> PathBuf {
         storage::app_data_dir().join("history.key")
     }
 
-    pub fn get_or_init_key() -> Result<&'static [u8; 32], String> {
-        MASTER_KEY
-            .get_or_init(load_or_create_key)
-            .as_ref()
-            .map_err(Clone::clone)
+    fn backup_path() -> PathBuf {
+        storage::app_data_dir().join("history.key.bak")
     }
 
-    fn load_or_create_key() -> Result<[u8; 32], String> {
-        let path = key_path();
-        if path.exists() {
-            let meta = std::fs::symlink_metadata(&path)
-                .map_err(|e| format!("Failed to inspect key file {path:?}: {e}"))?;
-            if !meta.file_type().is_file() || meta.len() > MAX_KEY_FILE_SIZE {
-                return Err(format!("Invalid encryption key file: {path:?}"));
+    pub fn get_or_init_key() -> Result<[u8; 32], String> {
+        get_key(true)
+    }
+
+    pub fn get_existing_key() -> Result<[u8; 32], String> {
+        get_key(false)
+    }
+
+    fn get_key(create_if_missing: bool) -> Result<[u8; 32], String> {
+        let mut guard = MASTER_KEY.lock();
+        if let Some(key) = *guard {
+            return Ok(key);
+        }
+        let key = load_or_create_key_at(&key_path(), &backup_path(), create_if_missing)?;
+        *guard = Some(key);
+        Ok(key)
+    }
+
+    fn read_sealed_key(path: &Path) -> KeyRead {
+        let meta = match std::fs::symlink_metadata(path) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == ErrorKind::NotFound => return KeyRead::Missing,
+            Err(e) => return KeyRead::Corrupt(format!("Failed to inspect key file {path:?}: {e}")),
+        };
+        if !meta.file_type().is_file() || meta.len() > MAX_KEY_FILE_SIZE {
+            return KeyRead::Corrupt(format!("Invalid encryption key file: {path:?}"));
+        }
+        let sealed = match std::fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == ErrorKind::NotFound => return KeyRead::Missing,
+            Err(e) => return KeyRead::Corrupt(format!("Failed to read key file {path:?}: {e}")),
+        };
+        let raw = match dpapi_unprotect(&sealed) {
+            Ok(raw) => raw,
+            Err(e) => return KeyRead::Corrupt(e),
+        };
+        match raw.try_into() {
+            Ok(key) => KeyRead::Valid(key),
+            Err(_) => KeyRead::Corrupt("Decrypted master key has invalid length".to_string()),
+        }
+    }
+
+    pub(crate) fn load_or_create_key_at(
+        key_path: &Path,
+        backup_path: &Path,
+        create_if_missing: bool,
+    ) -> Result<[u8; 32], String> {
+        let primary_err = match read_sealed_key(key_path) {
+            KeyRead::Valid(key) => {
+                if !backup_path.exists() {
+                    if let Ok(sealed) = std::fs::read(key_path) {
+                        let _ = storage::atomic_write_without_backup(backup_path, &sealed);
+                    }
+                }
+                return Ok(key);
             }
-            let sealed = std::fs::read(&path)
-                .map_err(|e| format!("Failed to read key file {path:?}: {e}"))?;
-            let raw = dpapi_unprotect(&sealed)?;
-            return raw
-                .try_into()
-                .map_err(|_| "Decrypted master key has invalid length".to_string());
+            KeyRead::Missing => None,
+            KeyRead::Corrupt(err) => Some(err),
+        };
+
+        let backup_err = match read_sealed_key(backup_path) {
+            KeyRead::Valid(key) => {
+                if let Ok(sealed) = std::fs::read(backup_path) {
+                    let _ = storage::atomic_write_without_backup(key_path, &sealed);
+                }
+                crate::core::log::write_log(&format!(
+                    "Recovered master key {key_path:?} from backup {backup_path:?}"
+                ));
+                return Ok(key);
+            }
+            KeyRead::Missing => None,
+            KeyRead::Corrupt(err) => Some(err),
+        };
+
+        if let Some(err) = primary_err.or(backup_err) {
+            return Err(err);
+        }
+
+        if !create_if_missing {
+            return Err(format!("Encryption key file missing: {key_path:?}"));
         }
 
         let mut key = [0u8; 32];
         OsRng.fill_bytes(&mut key);
         let sealed = dpapi_protect(&key)?;
-        storage::atomic_write_without_backup(&path, &sealed)?;
+        storage::atomic_write_without_backup(key_path, &sealed)?;
+        storage::atomic_write_without_backup(backup_path, &sealed)?;
         Ok(key)
     }
 
@@ -252,5 +323,52 @@ mod tests {
         assert_ne!(sealed.as_slice(), &secret);
         let unsealed = windows_key::dpapi_unprotect(&sealed).unwrap();
         assert_eq!(unsealed.as_slice(), &secret);
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn windows_master_key_creates_backup_and_recovers_without_caching_failure() {
+        let dir = std::env::temp_dir().join(format!(
+            "cliphist-key-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let primary = dir.join("history.key");
+        let backup = dir.join("history.key.bak");
+
+        // Missing on read-only path fails without creating a new key, and can succeed once created.
+        assert!(windows_key::load_or_create_key_at(&primary, &backup, false).is_err());
+        assert!(!primary.exists());
+        assert!(!backup.exists());
+
+        let created = windows_key::load_or_create_key_at(&primary, &backup, true).unwrap();
+        assert!(primary.exists());
+        assert!(backup.exists());
+
+        // Corrupt primary -> recovers from backup and heals primary.
+        std::fs::write(&primary, b"corrupt-key").unwrap();
+        let recovered = windows_key::load_or_create_key_at(&primary, &backup, false).unwrap();
+        assert_eq!(recovered, created);
+        assert_eq!(
+            windows_key::load_or_create_key_at(&primary, &backup, false).unwrap(),
+            created
+        );
+
+        // Missing primary -> recovers from backup.
+        std::fs::remove_file(&primary).unwrap();
+        let recovered_again = windows_key::load_or_create_key_at(&primary, &backup, false).unwrap();
+        assert_eq!(recovered_again, created);
+        assert!(primary.exists());
+
+        // Both corrupt -> errors instead of overwriting keys.
+        std::fs::write(&primary, b"bad1").unwrap();
+        std::fs::write(&backup, b"bad2").unwrap();
+        assert!(windows_key::load_or_create_key_at(&primary, &backup, true).is_err());
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

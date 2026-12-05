@@ -264,9 +264,13 @@ pub fn save_history(items: &[ClipboardItem]) -> Result<(), String> {
 }
 
 pub fn load_history() -> Vec<ClipboardItem> {
+    load_history_with_warning().0
+}
+
+pub fn load_history_with_warning() -> (Vec<ClipboardItem>, Option<String>) {
     if memory_only_mode() {
         crate::core::log::write_log("load_history: skipped (memory-only mode)");
-        return Vec::new();
+        return (Vec::new(), None);
     }
     crate::core::log::write_log("load_history: start");
     let path = get_storage_path();
@@ -390,14 +394,22 @@ pub fn load_history() -> Vec<ClipboardItem> {
                     }
                 }
             }
-            return items;
+            (items, None)
         }
-        Ok(None) => {}
-        Err(error) => crate::core::log::write_log(&format!(
-            "Failed to load clipboard history from {path:?}: {error}"
-        )),
+        Ok(None) => (Vec::new(), None),
+        Err(error) => {
+            crate::core::log::write_log(&format!(
+                "Failed to load clipboard history from {path:?}: {error}"
+            ));
+            (
+                Vec::new(),
+                Some(
+                    "历史记录解密或读取失败，已保留原始损坏文件备份，请检查数据目录或日志"
+                        .to_string(),
+                ),
+            )
+        }
     }
-    Vec::new()
 }
 
 fn floor_char_boundary(value: &str, max_bytes: usize) -> usize {
