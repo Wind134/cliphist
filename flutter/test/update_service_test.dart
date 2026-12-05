@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:cliphist/update/update_service.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -120,6 +121,11 @@ void main() {
                   'browser_download_url':
                       'https://github.com/Wind134/cliphist/releases/download/v2.1.0/my-cliphist-2.1.0.dmg',
                 },
+                {
+                  'name': 'checksums.sha256',
+                  'browser_download_url':
+                      'https://github.com/Wind134/cliphist/releases/download/v2.1.0/checksums.sha256',
+                },
               ],
             }),
           ),
@@ -131,11 +137,17 @@ void main() {
         latestReleaseApi: endpoint.uri,
       ).check(currentVersion: '2.0.10', operatingSystem: 'windows');
       expect(windows.installer?.name, 'my-cliphist-2.1.0-windows-setup.exe');
+      expect(
+        windows.installer?.checksumUrl?.toString(),
+        'https://github.com/Wind134/cliphist/releases/download/v2.1.0/checksums.sha256',
+      );
+      expect(windows.canInstallInApp, isTrue);
 
       final mac = await UpdateService(
         latestReleaseApi: endpoint.uri,
       ).check(currentVersion: '2.0.10', operatingSystem: 'macos');
       expect(mac.installer?.name, 'my-cliphist-2.1.0.dmg');
+      expect(mac.canInstallInApp, isTrue);
 
       final linux = await UpdateService(
         latestReleaseApi: endpoint.uri,
@@ -241,6 +253,153 @@ void main() {
       expect(picked, isNull);
     });
   });
+
+  group('UpdateService SHA256 verification', () {
+    test('parses checksums.sha256 with subdirs, Windows paths, and comments', () {
+      final sumA = 'a' * 64;
+      final sumB = 'B' * 64;
+      final parsed = UpdateService.parseSha256Sums(
+        '\uFEFF# comment\n'
+        '\n'
+        '$sumA  ./my-cliphist-windows-x64-setup/2.6.0+111/cliphist-2.6.0+111-windows-setup.exe\n'
+        '$sumB *dist\\macos\\ClipHist.dmg\n'
+        'invalid line\n',
+      );
+      expect(parsed['cliphist-2.6.0+111-windows-setup.exe'], sumA);
+      expect(parsed['cliphist.dmg'], sumB.toLowerCase());
+    });
+
+    test('downloads and keeps installer when SHA256 matches', () async {
+      final payload = utf8.encode('installer-binary-content');
+      final digest = sha256.convert(payload).toString();
+      final tempDir = Directory.systemTemp.createTempSync('cliphist_upd_ok_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+
+      final endpoint = await _TestEndpoint.bind((request) {
+        if (request.uri.path == '/checksums.sha256') {
+          unawaited(
+            _respondText(
+              request,
+              HttpStatus.ok,
+              '$digest  ./win/setup.exe\n',
+            ),
+          );
+          return;
+        }
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..add(payload);
+        unawaited(request.response.close());
+      });
+      addTearDown(endpoint.close);
+
+      final base = Uri.parse('http://${endpoint.uri.host}:${endpoint.uri.port}');
+      final file = await UpdateService(allowLoopbackDownloads: true)
+          .downloadInstaller(
+            installer: UpdateInstaller(
+              name: 'setup.exe',
+              url: base.resolve('/setup.exe'),
+              checksumUrl: base.resolve('/checksums.sha256'),
+            ),
+            version: '2.6.1',
+            directory: tempDir,
+          );
+      expect(file.existsSync(), isTrue);
+      expect(file.readAsBytesSync(), payload);
+    });
+
+    test('deletes file and throws when SHA256 mismatches', () async {
+      final payload = utf8.encode('tampered-installer');
+      final wrongDigest = '0' * 64;
+      final tempDir = Directory.systemTemp.createTempSync('cliphist_upd_bad_');
+      addTearDown(() => tempDir.deleteSync(recursive: true));
+
+      final endpoint = await _TestEndpoint.bind((request) {
+        if (request.uri.path == '/checksums.sha256') {
+          unawaited(
+            _respondText(request, HttpStatus.ok, '$wrongDigest  setup.exe\n'),
+          );
+          return;
+        }
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..add(payload);
+        unawaited(request.response.close());
+      });
+      addTearDown(endpoint.close);
+
+      final base = Uri.parse('http://${endpoint.uri.host}:${endpoint.uri.port}');
+      await expectLater(
+        UpdateService(allowLoopbackDownloads: true).downloadInstaller(
+          installer: UpdateInstaller(
+            name: 'setup.exe',
+            url: base.resolve('/setup.exe'),
+            checksumUrl: base.resolve('/checksums.sha256'),
+          ),
+          version: '2.6.1',
+          directory: tempDir,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(tempDir.listSync(), isEmpty);
+    });
+
+    test('refuses download when checksumUrl is missing', () async {
+      await expectLater(
+        UpdateService().downloadInstaller(
+          installer: UpdateInstaller(
+            name: 'setup.exe',
+            url: Uri.parse(
+              'https://github.com/Wind134/cliphist/releases/download/v2.6.1/setup.exe',
+            ),
+          ),
+          version: '2.6.1',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('refuses before downloading installer when checksum entry is missing', () async {
+      var installerRequested = false;
+      final endpoint = await _TestEndpoint.bind((request) {
+        if (request.uri.path == '/checksums.sha256') {
+          unawaited(
+            _respondText(
+              request,
+              HttpStatus.ok,
+              '${'a' * 64}  other-file.dmg\n',
+            ),
+          );
+          return;
+        }
+        installerRequested = true;
+        unawaited(_respondText(request, HttpStatus.ok, 'should-not-download'));
+      });
+      addTearDown(endpoint.close);
+
+      final base = Uri.parse('http://${endpoint.uri.host}:${endpoint.uri.port}');
+      await expectLater(
+        UpdateService(allowLoopbackDownloads: true).downloadInstaller(
+          installer: UpdateInstaller(
+            name: 'setup.exe',
+            url: base.resolve('/setup.exe'),
+            checksumUrl: base.resolve('/checksums.sha256'),
+          ),
+          version: '2.6.1',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      expect(installerRequested, isFalse);
+    });
+  });
+}
+
+Future<void> _respondText(HttpRequest request, int status, String body) async {
+  request.response
+    ..statusCode = status
+    ..headers.contentType = ContentType.text
+    ..write(body);
+  await request.response.close();
 }
 
 Future<void> _respond(HttpRequest request, int status, String body) async {

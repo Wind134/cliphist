@@ -11,6 +11,7 @@ import 'app_controller.dart';
 import 'src/rust/api/clipboard.dart' as api_clipboard;
 import 'src/rust/api/init.dart' as api_init;
 import 'src/rust/frb_generated.dart';
+import 'util/toast.dart';
 
 /// ClipHist entry point.
 ///
@@ -51,7 +52,13 @@ Future<void> main() async {
     exit(0);
   }
 
-  await api_init.initAppState();
+  String? startupWarning;
+  try {
+    await api_init.initAppState();
+  } catch (e) {
+    startupWarning = e.toString();
+    api_clipboard.feLog(message: 'initAppState warning: $startupWarning');
+  }
 
   // Configure the auto-launch helper with the running executable so the
   // settings "开机自动启动" toggle can register/unregister a login entry.
@@ -100,6 +107,9 @@ Future<void> main() async {
       container,
       forceVisible: instance.forceVisible,
     );
+    if (startupWarning != null) {
+      showToast(container, '历史记录解密或读取失败，已保留原始损坏文件备份');
+    }
   } catch (e, stack) {
     api_clipboard.feLog(
       message: 'ClipHistController.start() failed: $e\n$stack',
